@@ -4,10 +4,10 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     tags: ["v*"]
   pull_request:
-    branches: [main]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
             echo "--- $f"
             docker run --rm -i hadolint/hadolint:v2.15.1 < "$f"
           done
+      - name: actionlint (GitHub Actions)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
 
   unit-tests:
     runs-on: ubuntu-24.04
@@ -51,21 +53,90 @@ jobs:
       - run: pip install -r ${{ matrix.component }}/requirements-dev.txt
       - run: pytest -q ${{ matrix.component }}/tests
 
-  # TODO(ops): ajouter les jobs suivants (voir README, séquence 2) :
-  #   build : matrix [api, worker], docker/build-push-action avec cache GHA,
-  #           export de l'image en tarball (outputs: type=docker,dest=...) + upload-artifact ;
-  #   scan  : Trivy sur chaque tarball (aquasecurity/trivy-action, version épinglée),
-  #           rapport SARIF publié dans l'onglet Security, puis scan bloquant
-  #           severity CRITICAL, ignore-unfixed, exit-code 1 ;
-  #   e2e   : docker compose up -d --build --wait, tests/e2e.sh, logs si échec, down -v ;
-  #   push  : uniquement sur main (et tags v*), après e2e : ghcr.io/<owner>/<repo>/api et /worker,
-  #           tags sha-<court> et latest (semver sur tag v*) via docker/metadata-action.
-  #   Doc : https://docs.docker.com/build/ci/github-actions/
+
+  # Construction des images API et Worker
+  build:
+    name: Build (${{ matrix.component }})
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker]
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: ./${{ matrix.component }}
+          platforms: linux/amd64
+          tags: local/${{ matrix.component }}:${{ github.sha }}
+          outputs: type=docker,dest=/tmp/${{ matrix.component }}.tar
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.component }}
+          path: /tmp/${{ matrix.component }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Analyse de vulnérabilités des images Docker
+  scan:
+    name: Trivy (${{ matrix.component }})
+    needs: build
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker]
+
+    steps:
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: image-${{ matrix.component }}
+          path: images
+
+      - name: Verify downloaded image artifact
+        run: |
+          ls -lh images/
+          test -s "images/${{ matrix.component }}.tar"
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          input: ${{ github.workspace }}/images/${{ matrix.component }}.tar
+          format: sarif
+          output: trivy-${{ matrix.component }}.sarif
+          severity: CRITICAL
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          exit-code: "1"
+
+      - name: Upload SARIF to GitHub Security
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.component)) != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.component }}.sarif
+          category: trivy-${{ matrix.component }}
 
   # Job unique à rendre obligatoire dans la protection de main (séquence 2).
   ci-ok:
     if: always()
-    needs: [lint, unit-tests]
+    needs: [lint, unit-tests, build, scan]
     runs-on: ubuntu-24.04
     steps:
       - name: Tous les jobs requis sont verts

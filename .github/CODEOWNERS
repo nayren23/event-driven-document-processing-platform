@@ -14,10 +14,10 @@
 /stack.yml               @EMRD95
 
 # Rôle 4 — CI & Ops
-/.github/workflows/      @LOGIN_OPS
-/observability/          @LOGIN_OPS
+/.github/workflows/      @nayren23
+/observability/          @nayren23
 
 # Fichiers communs : toute l'équipe
-/docs/                   @LOGIN_API @LOGIN_WORKER @EMRD95 @LOGIN_OPS
-/tests/                  @LOGIN_API @LOGIN_WORKER @EMRD95 @LOGIN_OPS
-/RENDU.md                @LOGIN_API @LOGIN_WORKER @EMRD95 @LOGIN_OPS
+/docs/                   @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23
+/tests/                  @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23
+/RENDU.md                @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23

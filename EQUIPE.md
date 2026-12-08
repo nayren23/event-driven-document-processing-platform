@@ -8,7 +8,7 @@
 |---|---|---|
 | @LOGIN_API | API | <nom prénom> |
 | @LOGIN_WORKER | Worker | <nom prénom> |
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
+| @EMRD95 | Plateforme | Etienne M. |
 | @LOGIN_OPS | CI & Ops | <nom prénom> |
 
 <!--

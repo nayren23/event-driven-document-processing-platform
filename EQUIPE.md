@@ -7,7 +7,7 @@
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
 | @LOGIN_API | API | <nom prénom> |
-| @LOGIN_WORKER | Worker | <nom prénom> |
+| @MorteraS | Worker | Fahim Maxime |
 | @EMRD95 | Plateforme | Etienne M. |
 | @nayren23 | CI & Ops | CHOUCHANE Rayan |
 

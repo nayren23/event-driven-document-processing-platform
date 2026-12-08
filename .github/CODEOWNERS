@@ -6,7 +6,7 @@
 /api/                    @LOGIN_API
 
 # Rôle 2 — Worker
-/worker/                 @LOGIN_WORKER
+/worker/                 @MorteraS
 
 # Rôle 3 — Plateforme
 /infra/                  @EMRD95
@@ -18,6 +18,6 @@
 /observability/          @nayren23
 
 # Fichiers communs : toute l'équipe
-/docs/                   @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23
-/tests/                  @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23
-/RENDU.md                @LOGIN_API @LOGIN_WORKER @EMRD95 @nayren23
+/docs/                   @LOGIN_API @MorteraS @EMRD95 @nayren23
+/tests/                  @LOGIN_API @MorteraS @EMRD95 @nayren23
+/RENDU.md                @LOGIN_API @MorteraS @EMRD95 @nayren23

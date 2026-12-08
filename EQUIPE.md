@@ -6,7 +6,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_API | API | <nom prénom> |
+| @alex-267 | API | Alex Y. |
 | @MorteraS | Worker | Fahim Maxime |
 | @EMRD95 | Plateforme | Etienne M. |
 | @nayren23 | CI & Ops | CHOUCHANE Rayan |

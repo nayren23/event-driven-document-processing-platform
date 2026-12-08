@@ -1,15 +1,15 @@
 # 👥 Équipe
 
-**Nom de l'équipe** : <nom de l'équipe>
+**Nom de l'équipe** : SIT DOWN
 
-**Dépôt** : https://github.com/<owner>/<repo>
+**Dépôt** : https://github.com/nayren23/event-driven-document-processing-platform
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @alex-267 | API | Alex Yao |
-| @LOGIN_WORKER | Worker | <nom prénom> |
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
-| @LOGIN_OPS | CI & Ops | <nom prénom> |
+| @alex-267 | API | Alex Y. |
+| @MorteraS | Worker | Fahim Maxime |
+| @EMRD95 | Plateforme | Etienne M. |
+| @nayren23 | CI & Ops | CHOUCHANE Rayan |
 
 <!--
 Règles :

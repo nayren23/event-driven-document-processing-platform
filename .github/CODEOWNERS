@@ -6,18 +6,18 @@
 /api/                    @alex-267
 
 # Rôle 2 — Worker
-/worker/                 @LOGIN_WORKER
+/worker/                 @MorteraS
 
 # Rôle 3 — Plateforme
-/infra/                  @LOGIN_INFRA
-/compose.yml             @LOGIN_INFRA
-/stack.yml               @LOGIN_INFRA
+/infra/                  @EMRD95
+/compose.yml             @EMRD95
+/stack.yml               @EMRD95
 
 # Rôle 4 — CI & Ops
-/.github/workflows/      @LOGIN_OPS
-/observability/          @LOGIN_OPS
+/.github/workflows/      @nayren23
+/observability/          @nayren23
 
 # Fichiers communs : toute l'équipe
-/docs/                   @alex-267 @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
-/tests/                  @alex-267 @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
-/RENDU.md                @alex-267 @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
+/docs/                   @alex-267 @MorteraS @EMRD95 @nayren23
+/tests/                  @alex-267 @MorteraS @EMRD95 @nayren23
+/RENDU.md                @alex-267 @MorteraS @EMRD95 @nayren23

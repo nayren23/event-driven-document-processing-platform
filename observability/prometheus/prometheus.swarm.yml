@@ -1,11 +1,32 @@
-# Configuration Prometheus pour Docker Swarm (montée par stack.yml via `configs:`)
+# Configuration Prometheus pour Docker Swarm
+# Découverte automatique des replicas via DNS Docker
+
 global:
   scrape_interval: 5s
   evaluation_interval: 15s
 
 scrape_configs:
+  # Prometheus lui-même
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
 
-  # TODO(ops): mêmes jobs que prometheus.yml, mais avec les noms tasks.api et tasks.worker
+  # API : découverte des replicas
+  - job_name: api
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names:
+          - tasks.pipeline_api
+        type: A
+        port: 8000
+        refresh_interval: 30s
+
+  # Worker : découverte des replicas
+  - job_name: worker
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names:
+          - tasks.pipeline_worker
+        type: A
+        port: 9100
+        refresh_interval: 30s

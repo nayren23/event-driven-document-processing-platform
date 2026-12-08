@@ -1,6 +1,6 @@
 # Propriétaires de code : chaque dossier appartient à un rôle.
 # Séquence 0 : chacun remplace SON placeholder par son login GitHub (dans sa propre PR).
-# Équipe de 3 : la même personne remplace @LOGIN_INFRA et @LOGIN_OPS.
+# Équipe de 3 : la même personne remplace LOGIN_INFRA et LOGIN_OPS.
 
 # Rôle 1 — API
 /api/                    @alex-267

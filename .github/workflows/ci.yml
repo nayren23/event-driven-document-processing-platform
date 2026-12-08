@@ -110,10 +110,15 @@ jobs:
           name: image-${{ matrix.component }}
           path: images
 
+      - name: Verify downloaded image artifact
+        run: |
+          ls -lh images/
+          test -s "images/${{ matrix.component }}.tar"
+
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          input: /github/workspace/images/${{ matrix.component }}.tar
+          input: ${{ github.workspace }}/images/${{ matrix.component }}.tar
           format: sarif
           output: trivy-${{ matrix.component }}.sarif
           severity: CRITICAL

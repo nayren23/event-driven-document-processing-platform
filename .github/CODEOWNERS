@@ -18,6 +18,6 @@
 /observability/          @LOGIN_OPS
 
 # Fichiers communs : toute l'équipe
-/docs/                   @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
-/tests/                  @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
-/RENDU.md                @LOGIN_API @LOGIN_WORKER @LOGIN_INFRA @LOGIN_OPS
+/docs/                   @LOGIN_API @MorteraS @LOGIN_INFRA @LOGIN_OPS
+/tests/                  @LOGIN_API @MorteraS @LOGIN_INFRA @LOGIN_OPS
+/RENDU.md                @LOGIN_API @MorteraS @LOGIN_INFRA @LOGIN_OPS

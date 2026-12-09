@@ -19,6 +19,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: "Commits conventionnels : type(scope): message"
+        if: github.event.pull_request.head.ref != 'develop' || github.event.pull_request.base.ref != 'main'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}

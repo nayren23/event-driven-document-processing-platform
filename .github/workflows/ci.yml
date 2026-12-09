@@ -4,10 +4,10 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     tags: ["v*"]
   pull_request:
-    branches: [main]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
             echo "--- $f"
             docker run --rm -i hadolint/hadolint:v2.15.1 < "$f"
           done
+      - name: actionlint (GitHub Actions)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
 
   unit-tests:
     runs-on: ubuntu-24.04
@@ -51,26 +53,205 @@ jobs:
       - run: pip install -r ${{ matrix.component }}/requirements-dev.txt
       - run: pytest -q ${{ matrix.component }}/tests
 
-  # TODO(ops): ajouter les jobs suivants (voir README, séquence 2) :
-  #   build : matrix [api, worker], docker/build-push-action avec cache GHA,
-  #           export de l'image en tarball (outputs: type=docker,dest=...) + upload-artifact ;
-  #   scan  : Trivy sur chaque tarball (aquasecurity/trivy-action, version épinglée),
-  #           rapport SARIF publié dans l'onglet Security, puis scan bloquant
-  #           severity CRITICAL, ignore-unfixed, exit-code 1 ;
-  #   e2e   : docker compose up -d --build --wait, tests/e2e.sh, logs si échec, down -v ;
-  #   push  : uniquement sur main (et tags v*), après e2e : ghcr.io/<owner>/<repo>/api et /worker,
-  #           tags sha-<court> et latest (semver sur tag v*) via docker/metadata-action.
-  #   Doc : https://docs.docker.com/build/ci/github-actions/
+
+  # Construction des images API et Worker
+  build:
+    name: Build (${{ matrix.component }})
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker]
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: ./${{ matrix.component }}
+          platforms: linux/amd64
+          tags: local/${{ matrix.component }}:${{ github.sha }}
+          outputs: type=docker,dest=/tmp/${{ matrix.component }}.tar
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.component }}
+          path: /tmp/${{ matrix.component }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Analyse de vulnérabilités des images Docker
+  scan:
+    name: Trivy (${{ matrix.component }})
+    needs: build
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker]
+
+    steps:
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: image-${{ matrix.component }}
+          path: images
+
+      - name: Verify downloaded image artifact
+        run: |
+          ls -lh images/
+          test -s "images/${{ matrix.component }}.tar"
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          input: ${{ github.workspace }}/images/${{ matrix.component }}.tar
+          format: sarif
+          output: trivy-${{ matrix.component }}.sarif
+          severity: CRITICAL
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          exit-code: "1"
+
+      - name: Upload SARIF to GitHub Security
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.component)) != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.component }}.sarif
+          category: trivy-${{ matrix.component }}
+
+
+  # Tests de bout en bout sur la plateforme complète
+  e2e:
+    name: End-to-end tests
+    needs: [lint, unit-tests, scan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Démarrer la plateforme
+        run: docker compose up -d --build --wait
+
+      - name: Exécuter les tests E2E
+        run: tests/e2e.sh
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Arrêter et nettoyer la plateforme
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+
+  # Publication des images Docker sur GitHub Container Registry
+  push:
+    name: Publish (${{ matrix.component }})
+    needs: [e2e]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker]
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Télécharger l'image analysée
+        uses: actions/download-artifact@v4
+        with:
+          name: image-${{ matrix.component }}
+          path: images
+
+      - name: Charger l'image Docker
+        run: docker load --input images/${{ matrix.component }}.tar
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Générer les tags de publication
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.component }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+
+      - name: Publier l'image sur GHCR
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          SOURCE_IMAGE="local/${COMPONENT}:${GITHUB_SHA}"
+
+          docker image inspect "$SOURCE_IMAGE" >/dev/null
+
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            docker tag "$SOURCE_IMAGE" "$tag"
+            docker push "$tag"
+          done <<< "$TAGS"
 
   # Job unique à rendre obligatoire dans la protection de main (séquence 2).
+
+  # Job récapitulatif de toute la chaîne CI
   ci-ok:
     if: always()
-    needs: [lint, unit-tests]
+    needs: [lint, unit-tests, build, scan, e2e, push]
     runs-on: ubuntu-24.04
+
     steps:
-      - name: Tous les jobs requis sont verts
+      - name: Vérifier tous les résultats
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          TESTS_RESULT: ${{ needs.unit-tests.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          SCAN_RESULT: ${{ needs.scan.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          PUSH_RESULT: ${{ needs.push.result }}
+          PUSH_REQUIRED: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
         run: |
-          echo "Résultats : $RESULTS"
-          for r in $RESULTS; do [ "$r" = "success" ] || exit 1; done
+          for result in \
+            "$LINT_RESULT" \
+            "$TESTS_RESULT" \
+            "$BUILD_RESULT" \
+            "$SCAN_RESULT" \
+            "$E2E_RESULT"; do
+            [ "$result" = "success" ] || exit 1
+          done
+
+          if [ "$PUSH_REQUIRED" = "true" ]; then
+            [ "$PUSH_RESULT" = "success" ] || exit 1
+          else
+            [ "$PUSH_RESULT" = "skipped" ] || [ "$PUSH_RESULT" = "success" ] || exit 1
+          fi
+
+          echo "Tous les contrôles requis sont validés."
